@@ -1,6 +1,6 @@
 # ValueOS
 
-**What every software investment is worth.** Upload a spend file and an app list, or open the made up sample company, and ValueOS shows:
+A Python and Streamlit app that shows what every software investment is worth. Upload a spend file and an app list, or open the fictional sample company, and ValueOS shows:
 
 - **The answer first:** the return on software that has evidence behind it, the savings you can act on, and which apps have no evidence yet.
 - **Cost and value per app:** 12 month TCO (subscriptions, one time costs, refunds), license use, cost per active user, ROI, and every claim behind the value, including why a claim was or was not counted.
@@ -9,7 +9,11 @@
 - **Business case:** NPV, IRR, payback, the break even adoption rate, and a sensitivity chart that shows which assumption matters most before you sign.
 - **Report:** an executive summary plus HTML and CSV exports.
 
-Live demo: https://klord-valueos.streamlit.app
+**Live demo:** https://klord-valueos.streamlit.app
+
+## Why I built it
+
+Companies pay for dozens of software tools but rarely know which ones pay off. I built ValueOS around the workflow a CFO cares about most: where the money goes, what it returns, and what to cut. The answer sits at the top for an executive, and every number traces back to its inputs for an analyst.
 
 ## How the numbers work
 
@@ -21,9 +25,13 @@ Live demo: https://klord-valueos.streamlit.app
 | Cash ROI | Verified cash savings and avoided costs only. Saved time is economic value, not cash |
 | Money | Python `Decimal`, rounded only for display |
 
-The golden cases from the spec are covered by tests: a $72K cost with $198K of benefit gives a 175% ROI, and a portfolio costing $1.24M with $3.82M of value gives about 208.1%.
+Tests check the math against worked examples: a $72K cost with $198K of benefit gives a 175% ROI, and a portfolio costing $1.24M with $3.82M of value gives about 208.1%.
 
-## Run it
+## Tech
+
+Python, pandas, NumPy, Plotly, openpyxl, Streamlit, pytest. The logic lives in the `valueos` package as pure, tested functions, separate from the interface in `app.py`.
+
+## Run it locally
 
 ```bash
 pip install -r requirements.txt
@@ -37,7 +45,7 @@ $0. The stack is open source (Streamlit, pandas, NumPy, Plotly, openpyxl), and t
 
 ## Scope and limits
 
-This is the core vertical slice of the ValueOS specification: import, mapping, reconciliation, app profile, ROI evidence, opportunities, simulator and report. Uploaded files live only in the browser session; nothing is stored. Not built yet: accounts, multi tenant storage, live connectors (QuickBooks, HubSpot, Google Workspace), approvals workflow and generative AI. See `docs/DECISIONS.md`.
+This version covers the core workflow: import, mapping, reconciliation, app profile, ROI evidence, opportunities, simulator and report. Uploaded files live only in the browser session; nothing is stored. Not built yet: accounts, multi tenant storage, live connectors (QuickBooks, HubSpot, Google Workspace), approvals workflow and generative AI. See `docs/DECISIONS.md`.
 
 The sample company and every number in it are invented.
 
