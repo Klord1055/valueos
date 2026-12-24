@@ -1,0 +1,33 @@
+{
+  "description": "One export with ISO dates, a slash date, a trailing space and a written out date. Every line must be read, and the slash date that could mean two days must be flagged.",
+  "as_of": "2026-10-31",
+  "hand_calc": [
+    "All four lines are dates: Jan 15, Feb 3 (month first, flagged), Mar 15, Apr 15; 4 x 100 = 400"
+  ],
+  "problems": [],
+  "reconciliation": {
+    "rows": 4,
+    "matched": 4,
+    "excluded": 0,
+    "total_usd": 400
+  },
+  "issues": {
+    "Ambiguous date": 1
+  },
+  "ledger": {
+    "T2": {
+      "date": "2026-02-03"
+    },
+    "T3": {
+      "date": "2026-03-15"
+    },
+    "T4": {
+      "date": "2026-04-15"
+    }
+  },
+  "apps": {
+    "Slack": {
+      "tco_12m": 400
+    }
+  }
+}

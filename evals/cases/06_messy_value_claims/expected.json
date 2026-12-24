@@ -1,0 +1,96 @@
+{
+  "description": "Value claims in every state: money typed as text, overlapping claims, projected, pending, negative, unknown app, unreadable amount, unknown evidence class.",
+  "as_of": "2026-10-31",
+  "hand_calc": [
+    "Counted: C1 30000 (measured), C3 12000 (verified, beats C2 8000 in the 'admin' overlap group), C7 900",
+    "Not counted: C2 overlap, C4 projected, C5 pending, C6 negative, C8 Asana not an app, C9 'abc', C10 'guessed'",
+    "Salesforce ROI = (42000 - 10000) / 10000 = 320%; Notion ROI = (900 - 1000) / 1000 = -10%",
+    "Portfolio ROI from sums = (42900 - 11000) / 11000 = 290%, not the 155% average of 320 and -10",
+    "Cash = verified cash savings only = C3 12000; cash ROI = (12000 - 11000) / 11000 = 9.0909%",
+    "Notion is not paying for itself: idea 0 to 100"
+  ],
+  "problems": [],
+  "reconciliation": {
+    "rows": 2,
+    "matched": 2,
+    "unmatched": 0,
+    "excluded": 0,
+    "total_usd": 11000
+  },
+  "issues": {},
+  "claims_counted": [
+    "C1",
+    "C3",
+    "C7"
+  ],
+  "claim_notes": {
+    "C2": "Overlaps claim C3",
+    "C4": "Projection",
+    "C5": "Not approved",
+    "C6": "Negative amount",
+    "C8": "not in the apps file",
+    "C9": "Amount missing",
+    "C10": "Unknown evidence class"
+  },
+  "apps": {
+    "Salesforce": {
+      "tco_12m": 10000,
+      "economic_value": 42000,
+      "cash_value": 12000,
+      "roi": 320
+    },
+    "Notion": {
+      "tco_12m": 1000,
+      "economic_value": 900,
+      "cash_value": 0,
+      "roi": -10
+    }
+  },
+  "totals": {
+    "cost_all": 11000,
+    "cost": 11000,
+    "value": 42900,
+    "net": 31900,
+    "cash": 12000,
+    "roi": 290,
+    "cash_roi": 9.090909090909092
+  },
+  "opportunities": [
+    {
+      "app": "Notion",
+      "type": "Not paying for itself",
+      "low": 0,
+      "high": 100
+    }
+  ],
+  "ops_total": 50,
+  "variants": [
+    {
+      "name": "verified_evidence_only",
+      "classes": [
+        "verified"
+      ],
+      "hand_calc": [
+        "Only verified claims count: C3 12000 and C7 900",
+        "Salesforce ROI = (12000 - 10000) / 10000 = 20%; portfolio = (12900 - 11000) / 11000 = 17.2727%"
+      ],
+      "claims_counted": [
+        "C3",
+        "C7"
+      ],
+      "claim_notes": {
+        "C1": "switched off"
+      },
+      "apps": {
+        "Salesforce": {
+          "economic_value": 12000,
+          "roi": 20
+        }
+      },
+      "totals": {
+        "value": 12900,
+        "roi": 17.272727272727273
+      }
+    }
+  ]
+}

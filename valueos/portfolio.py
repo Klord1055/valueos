@@ -48,11 +48,17 @@ def normalize_name(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+AMBIGUOUS = "__ambiguous__"
+
+
 def build_vendor_map(apps: pd.DataFrame, overrides: dict | None = None) -> dict:
-    """normalized vendor or app name -> app. Manual overrides win."""
-    m = {}
+    """normalized vendor or app name -> app. A vendor shared by two apps maps to AMBIGUOUS, so its
+    charges are never silently given to one of them. App names and manual overrides win."""
+    by_vendor: dict[str, set] = {}
     for _, r in apps.iterrows():
-        m[normalize_name(r["vendor"])] = r["app"]
+        by_vendor.setdefault(normalize_name(r["vendor"]), set()).add(r["app"])
+    m = {k: (next(iter(v)) if len(v) == 1 else AMBIGUOUS) for k, v in by_vendor.items()}
+    for _, r in apps.iterrows():
         m[normalize_name(r["app"])] = r["app"]
     for k, v in (overrides or {}).items():
         m[normalize_name(k)] = v
@@ -60,10 +66,11 @@ def build_vendor_map(apps: pd.DataFrame, overrides: dict | None = None) -> dict:
 
 
 def match_vendor(raw: str, vmap: dict) -> str | None:
+    """App for a raw vendor string, AMBIGUOUS when it names a vendor shared by several apps, else None."""
     n = normalize_name(raw)
     if n in vmap:
         return vmap[n]
-    # token containment: 'slack technologies' -> 'slack'
+    # token containment: 'slack technologies' -> 'slack'; longest key first so 'microsoft teams' beats 'microsoft'
     for key, app in sorted(vmap.items(), key=lambda kv: -len(kv[0])):
         if key and (key in n.split() or n.startswith(key + " ") or key.startswith(n + " ")):
             return app
@@ -75,12 +82,16 @@ def match_vendor(raw: str, vmap: dict) -> str | None:
 def prepare_transactions(txns: pd.DataFrame, apps: pd.DataFrame, fx: dict, overrides: dict | None = None):
     """Returns (clean ledger, issues table). Original rows are never altered; we add columns."""
     t = txns.copy()
-    t["date"] = pd.to_datetime(t["date"], errors="coerce")
+    raw_dates = t["date"]
+    t["date"] = parse_dates(raw_dates)
     t["amount"] = parse_money(t["amount"])
     t["currency"] = t["currency"].fillna("USD").str.upper().str.strip()
     t["type"] = t["type"].fillna("recurring").str.lower().str.strip()
     vmap = build_vendor_map(apps, overrides)
-    t["app"] = t["vendor"].map(lambda v: match_vendor(v, vmap))
+    lookup = {v: match_vendor(v, vmap) for v in t["vendor"].astype(str).unique()}
+    t["app"] = t["vendor"].astype(str).map(lookup)
+    ambiguous = t["app"] == AMBIGUOUS
+    t.loc[ambiguous, "app"] = None
     t["fx_rate"] = t["currency"].map(lambda c: fx.get(c))
     t["amount_usd"] = t["amount"] * t["fx_rate"]
     # refunds and credits reduce cost whatever sign they were entered with
@@ -93,11 +104,16 @@ def prepare_transactions(txns: pd.DataFrame, apps: pd.DataFrame, fx: dict, overr
         for _, r in rows.iterrows():
             issues.append({"txn_id": r["txn_id"], "issue": kind, "detail": detail(r), "how to fix": fix})
 
-    add(t[t["date"].isna()], "Bad date", lambda r: f"'{r['date']}' is not a date", "Fix the date in the file")
+    add(t[ambiguous_day_month(raw_dates) & t["date"].notna()], "Ambiguous date",
+        lambda r: f"read as {r['date']:%B %d, %Y} (month first)", "Use YYYY-MM-DD dates to remove the doubt")
+    add(t[t["date"].isna()], "Bad date", lambda r: f"'{raw_dates.loc[r.name]}' is not a date", "Fix the date in the file")
     add(t[t["amount"].isna()], "Bad amount", lambda r: "amount is blank or not a number", "Fix the amount")
     add(t[t["fx_rate"].isna() & t["amount"].notna()], "Unknown currency",
         lambda r: f"{r['currency']} has no exchange rate", "Add a rate in the FX table")
-    add(t[t["app"].isna()], "Unmatched vendor", lambda r: f"'{r['vendor']}' did not match any app",
+    add(t[ambiguous], "Ambiguous vendor",
+        lambda r: f"'{r['vendor']}' is the vendor of more than one app",
+        "Map it to one app in Data > Vendor mapping")
+    add(t[t["app"].isna() & ~ambiguous], "Unmatched vendor", lambda r: f"'{r['vendor']}' did not match any app",
         "Map it to an app in Data > Vendor mapping")
     add(t[~t["type"].isin(TXN_TYPES)], "Unknown type", lambda r: f"type '{r['type']}'",
         "Use recurring, one_time, refund or credit")
@@ -133,6 +149,27 @@ def clean_text(s: pd.Series) -> pd.Series:
     return s.fillna("").astype(str).str.strip().str.lower()
 
 
+SLASH_DATE = r"^\s*(\d{1,2})/(\d{1,2})/(\d{2,4})\s*$"
+
+
+def parse_dates(s: pd.Series) -> pd.Series:
+    """ISO dates first; every other row is read on its own (US month first), so one export with mixed
+    formats or stray spaces does not turn most rows into bad dates."""
+    text = s.astype("string").str.strip()
+    iso = pd.to_datetime(text, errors="coerce", format="%Y-%m-%d")
+    rest = iso.isna() & text.notna() & (text != "")
+    if rest.any():
+        iso.loc[rest] = pd.to_datetime(text[rest], errors="coerce", format="mixed", dayfirst=False)
+    return iso
+
+
+def ambiguous_day_month(s: pd.Series) -> pd.Series:
+    """True where a slash date could be read either way, such as 02/03/2026."""
+    parts = s.astype("string").str.extract(SLASH_DATE)
+    first, second = pd.to_numeric(parts[0]), pd.to_numeric(parts[1])
+    return ((first <= 12) & (second <= 12) & (first != second)).fillna(False).astype(bool)
+
+
 def parse_money(s: pd.Series) -> pd.Series:
     return pd.to_numeric(s.astype(str).str.replace(r"[$,\s]", "", regex=True), errors="coerce")
 
@@ -154,6 +191,8 @@ def eligible_claims(claims: pd.DataFrame, known_apps=None, classes=None) -> pd.D
     c.loc[bad_class, ["counted", "note"]] = [False, "Unknown evidence class"]
     bad_amt = c["annual_amount"].isna()
     c.loc[bad_amt, ["counted", "note"]] = [False, "Amount missing or not a number"]
+    negative = c["annual_amount"] < 0
+    c.loc[negative, ["counted", "note"]] = [False, "Negative amount; a value claim cannot be below zero"]
     if classes is not None:
         off = c["counted"] & ~c["evidence_class"].isin([x.lower() for x in classes])
         c.loc[off, ["counted", "note"]] = [False, "Evidence class switched off in the left panel"]

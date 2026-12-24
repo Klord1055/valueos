@@ -1,0 +1,2 @@
+txn_id,date,vendor,amount,currency,department,type
+T1,2026-05-01,"=HYPERLINK(""http://evil.example"",""x"")",100,USD,+IT,recurring

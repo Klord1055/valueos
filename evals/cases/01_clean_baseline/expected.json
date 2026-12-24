@@ -1,0 +1,54 @@
+{
+  "description": "Clean two app workspace. The baseline every messy case is compared against.",
+  "as_of": "2026-10-31",
+  "hand_calc": [
+    "Slack: T1 100 + T2 100 = 200",
+    "Zoom: T3 200 recurring + T4 50 one time = 250",
+    "Slack ROI = (500 - 200) / 200 = 150%",
+    "Zoom has no claim, so ROI is unknown, not 0",
+    "Zoom seats: 5 active of 20 = 25%; target seats round(5 / 0.8) = 6; spare 20 - 6 = 14",
+    "Zoom seat cost = 200 recurring / 20 seats = 10; saving 14 x 10 = 140, low 60% = 84"
+  ],
+  "problems": [],
+  "reconciliation": {
+    "rows": 4,
+    "matched": 4,
+    "unmatched": 0,
+    "excluded": 0,
+    "unmatched_usd": 0,
+    "total_usd": 450
+  },
+  "issues": {},
+  "apps": {
+    "Slack": {
+      "tco_12m": 200,
+      "recurring": 200,
+      "economic_value": 500,
+      "roi": 150
+    },
+    "Zoom": {
+      "tco_12m": 250,
+      "recurring": 200,
+      "one_time": 50,
+      "roi": null,
+      "utilization": 25
+    }
+  },
+  "totals": {
+    "cost_all": 450,
+    "cost": 200,
+    "unmeasured": 250,
+    "value": 500,
+    "cash": 0,
+    "roi": 150
+  },
+  "opportunities": [
+    {
+      "app": "Zoom",
+      "type": "Reclaim unused licenses",
+      "low": 84,
+      "high": 140
+    }
+  ],
+  "ops_total": 112
+}

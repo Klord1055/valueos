@@ -1,0 +1,5 @@
+txn_id,date,vendor,amount,currency,department,type
+T1,  2026-01-15 ,SLACK TECHNOLOGIES LLC,$100.00, usd,IT, Recurring
+T2,02/15/2026,slack, 100 ,Usd,IT,RECURRING
+T3,"March 15, 2026","Zoom Video Communications, Inc.","$1,200",USD,,recurring
+T4,2026-04-15,zoom,50,,Sales,one_time

@@ -1,0 +1,5 @@
+txn_id,date,vendor,amount,currency,department,type
+T1,2026-01-15,Slack,100,USD,IT,recurring
+T2,02/03/2026,Slack,100,USD,IT,recurring
+T3,2026-03-15 ,Slack,100,USD,IT,recurring
+T4,"April 15, 2026",Slack,100,USD,IT,recurring

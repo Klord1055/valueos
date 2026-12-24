@@ -1,0 +1,2 @@
+txn_id,date,vendor,amount,department,type
+T1,2026-01-15,Slack,100,IT,recurring

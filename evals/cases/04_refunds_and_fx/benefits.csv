@@ -1,0 +1,2 @@
+claim_id,app,benefit_type,annual_amount,evidence_class,status,owner,source,overlap_group
+C1,Slack,cash_savings,3000,verified,approved,Finance,Invoice reduction,

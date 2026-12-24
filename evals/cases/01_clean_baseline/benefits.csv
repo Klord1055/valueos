@@ -1,0 +1,2 @@
+claim_id,app,benefit_type,annual_amount,evidence_class,status,owner,source,overlap_group
+C1,Slack,productivity,500,measured,approved,IT,Survey,

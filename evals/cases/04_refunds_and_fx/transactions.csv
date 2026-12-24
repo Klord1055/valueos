@@ -1,0 +1,6 @@
+txn_id,date,vendor,amount,currency,department,type
+T1,2026-01-10,Slack,1000,EUR,IT,recurring
+T2,2026-02-10,Slack,200,GBP,IT,one_time
+T3,2026-03-10,Slack,100,EUR,IT,refund
+T4,2026-04-10,Slack,-50,USD,IT,credit
+T5,2026-05-10,Slack,1000,EUR,IT,recurring

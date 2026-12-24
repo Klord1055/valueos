@@ -1,0 +1,2 @@
+claim_id,app,benefit_type,annual_amount,evidence_class,status,owner,source,overlap_group
+C1,<script>alert(1)</script>,cash_savings,300,verified,approved,IT,<img src=x onerror=alert(2)>,

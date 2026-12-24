@@ -1,0 +1,6 @@
+txn_id,date,vendor,amount,currency,department,type
+T1,2026-05-01,MICROSOFT CORPORATION,1000,USD,IT,recurring
+T2,2026-05-02,Microsoft Teams,300,USD,IT,recurring
+T3,2026-05-03,Microsoft 365 E3 subscription,400,USD,IT,recurring
+T4,2026-05-04,"Slack Technologies, LLC",200,USD,IT,recurring
+T5,2026-05-05,Slackbot Pro,50,USD,IT,recurring

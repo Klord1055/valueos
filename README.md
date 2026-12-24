@@ -27,6 +27,10 @@ Companies pay for dozens of software tools but rarely know which ones pay off. I
 
 Tests check the math against worked examples: a $72K cost with $198K of benefit gives a 175% ROI, and a portfolio costing $1.24M with $3.82M of value gives about 208.1%.
 
+## Evals on messy files
+
+Ten hand-calculated cases in [`evals/`](evals/README.md) throw real export mess at the app: currency symbols, mixed date formats, duplicates, refunds typed with the wrong sign, two apps from one vendor, hostile text. They pass 191 of 191 checks. Two controls keep the score honest: every case fails when scored against another case's answers, and seven planted bugs are each caught. The same cases scored 144 of 191 on the code before the evals, and [the failure log](evals/FAILURE_LOG.md) lists what was fixed.
+
 ## Tech
 
 Python, pandas, NumPy, Plotly, openpyxl, Streamlit, pytest. The logic lives in the `valueos` package as pure, tested functions, separate from the interface in `app.py`.
@@ -36,7 +40,9 @@ Python, pandas, NumPy, Plotly, openpyxl, Streamlit, pytest. The logic lives in t
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
-python -m pytest -q tests
+pip install -r requirements-dev.txt
+python -m pytest -q
+python evals/run_evals.py
 ```
 
 ## Cost

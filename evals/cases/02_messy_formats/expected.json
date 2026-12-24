@@ -1,0 +1,75 @@
+{
+  "description": "Same shape as the baseline, typed the way real exports arrive: currency symbols, thousands separators, padded and mixed case text, legal suffixes on vendors, written out dates, blank currency and department.",
+  "as_of": "2026-10-31",
+  "hand_calc": [
+    "$100.00 -> 100, ' 100 ' -> 100, '$1,200' -> 1200, 50 -> 50; total 1450",
+    "SLACK TECHNOLOGIES LLC and slack -> Slack; 'Zoom Video Communications, Inc.' and zoom -> Zoom",
+    "Blank currency -> USD; blank department -> Unallocated plus one No department issue",
+    "Zoom seat cost 1200 / 20 = 60; 14 spare seats x 60 = 840, low 504"
+  ],
+  "problems": [],
+  "reconciliation": {
+    "rows": 4,
+    "matched": 4,
+    "unmatched": 0,
+    "excluded": 0,
+    "unmatched_usd": 0,
+    "total_usd": 1450
+  },
+  "issues": {
+    "No department": 1
+  },
+  "ledger": {
+    "T1": {
+      "date": "2026-01-15",
+      "app": "Slack",
+      "amount_usd": 100
+    },
+    "T2": {
+      "date": "2026-02-15",
+      "app": "Slack",
+      "amount_usd": 100
+    },
+    "T3": {
+      "date": "2026-03-15",
+      "app": "Zoom",
+      "amount_usd": 1200,
+      "department": "Unallocated"
+    },
+    "T4": {
+      "date": "2026-04-15",
+      "app": "Zoom",
+      "amount_usd": 50
+    }
+  },
+  "apps": {
+    "Slack": {
+      "tco_12m": 200,
+      "economic_value": 500,
+      "roi": 150
+    },
+    "Zoom": {
+      "tco_12m": 1250,
+      "recurring": 1200,
+      "one_time": 50,
+      "roi": null
+    }
+  },
+  "totals": {
+    "cost_all": 1450,
+    "cost": 200,
+    "unmeasured": 1250,
+    "value": 500,
+    "cash": 0,
+    "roi": 150
+  },
+  "opportunities": [
+    {
+      "app": "Zoom",
+      "type": "Reclaim unused licenses",
+      "low": 504,
+      "high": 840
+    }
+  ],
+  "ops_total": 672
+}

@@ -1,0 +1,11 @@
+claim_id,app,benefit_type,annual_amount,evidence_class,status,owner,source,overlap_group
+C1,Salesforce,incremental_profit,"$30,000",measured,approved,Sales Ops,Win rate study,
+C2,Salesforce,productivity,8000,estimated,approved,Sales Ops,Rep survey,admin
+C3,Salesforce,cash_savings,12000,verified,approved,Finance,Contract cut,admin
+C4,Salesforce,cash_savings,5000,projected,approved,Sales Ops,Forecast,
+C5,Salesforce,cash_savings,7000,verified,pending,Finance,Awaiting sign off,
+C6,Salesforce,cash_savings,-4000,verified,approved,Finance,Entry error,
+C7,Notion,productivity,900,verified,approved,IT,Time logs,
+C8,Asana,cash_savings,5000,verified,approved,IT,Not in apps file,
+C9,Notion,avoided_cost,abc,verified,approved,IT,Typo,
+C10,Notion,avoided_cost,300,guessed,approved,IT,Unknown class,

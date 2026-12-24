@@ -1,0 +1,48 @@
+{
+  "description": "Every kind of broken line once: bad date, blank amount, unknown currency, unknown type, negative charge, duplicate, unmatched vendor, and a line outside the 12 month window.",
+  "as_of": "2026-10-31",
+  "hand_calc": [
+    "Excluded: T2 bad date, T3 blank amount, T4 JPY has no rate, T7 duplicate of T1 = 4 lines",
+    "Used: T1 100 + T5 200 + T6 -50 + T8 75 + T9 100 = 425; T8 Dropbox unmatched = 75",
+    "12 month window is Oct 31 2025 to Oct 31 2026, so T9 (Oct 1 2025) is out of app cost",
+    "Slack cost = T1 100; Zoom cost = T5 200 + T6 -50 = 150, recurring -50",
+    "No claims, so portfolio ROI is unknown; negative seat cost means no reclaim idea"
+  ],
+  "problems": [],
+  "reconciliation": {
+    "rows": 9,
+    "matched": 4,
+    "unmatched": 1,
+    "excluded": 4,
+    "unmatched_usd": 75,
+    "total_usd": 425
+  },
+  "issues": {
+    "Bad date": 1,
+    "Bad amount": 1,
+    "Unknown currency": 1,
+    "Unmatched vendor": 1,
+    "Unknown type": 1,
+    "Negative charge": 1,
+    "Possible duplicate": 1
+  },
+  "apps": {
+    "Slack": {
+      "tco_12m": 100,
+      "recurring": 100
+    },
+    "Zoom": {
+      "tco_12m": 150,
+      "recurring": -50,
+      "one_time": 0
+    }
+  },
+  "totals": {
+    "cost_all": 250,
+    "cost": 0,
+    "value": 0,
+    "roi": null
+  },
+  "opportunities": [],
+  "ops_total": 0
+}

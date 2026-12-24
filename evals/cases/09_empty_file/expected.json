@@ -1,0 +1,7 @@
+{
+  "description": "A spend file with headers and no rows.",
+  "as_of": "2026-10-31",
+  "problems": [
+    "Spend file has no rows."
+  ]
+}

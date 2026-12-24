@@ -1,0 +1,2 @@
+app,vendor,category,owner,purchased_seats,active_users_30d,renewal_date,notice_days
+<script>alert(1)</script>,"=HYPERLINK(""http://evil.example"",""x"")",Messaging,@SUM(1+1),10,10,2027-06-30,60

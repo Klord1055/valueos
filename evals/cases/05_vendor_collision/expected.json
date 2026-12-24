@@ -1,0 +1,67 @@
+{
+  "description": "Two apps bought from the same vendor. A bare vendor charge must be flagged, never silently given to one app; a specific product name still matches; a near miss name must not match.",
+  "as_of": "2026-10-31",
+  "hand_calc": [
+    "MICROSOFT CORPORATION -> 'microsoft', the vendor of Teams and 365 -> Ambiguous vendor, unmatched",
+    "Microsoft Teams -> Teams 300; Microsoft 365 E3 subscription -> 365 400; Slack Technologies, LLC -> Slack 200",
+    "Slackbot Pro is not Slack -> unmatched 50; unmatched total 1000 + 50 = 1050; all lines 1950"
+  ],
+  "problems": [],
+  "reconciliation": {
+    "rows": 5,
+    "matched": 3,
+    "unmatched": 2,
+    "excluded": 0,
+    "unmatched_usd": 1050,
+    "total_usd": 1950
+  },
+  "issues": {
+    "Ambiguous vendor": 1,
+    "Unmatched vendor": 1
+  },
+  "apps": {
+    "Microsoft Teams": {
+      "tco_12m": 300
+    },
+    "Microsoft 365": {
+      "tco_12m": 400
+    },
+    "Slack": {
+      "tco_12m": 200
+    }
+  },
+  "totals": {
+    "cost_all": 900,
+    "cost": 0,
+    "roi": null
+  },
+  "opportunities": [],
+  "ops_total": 0,
+  "variants": [
+    {
+      "name": "with_vendor_override",
+      "overrides": {
+        "MICROSOFT CORPORATION": "Microsoft 365"
+      },
+      "hand_calc": [
+        "The user maps the bare vendor to 365: 365 = 1000 + 400 = 1400; only Slackbot Pro (50) unmatched"
+      ],
+      "reconciliation": {
+        "matched": 4,
+        "unmatched": 1,
+        "unmatched_usd": 50
+      },
+      "issues": {
+        "Unmatched vendor": 1
+      },
+      "apps": {
+        "Microsoft 365": {
+          "tco_12m": 1400
+        },
+        "Microsoft Teams": {
+          "tco_12m": 300
+        }
+      }
+    }
+  ]
+}

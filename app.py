@@ -4,6 +4,7 @@ Run: streamlit run app.py
 """
 from __future__ import annotations
 
+import html
 import io
 from datetime import date
 from pathlib import Path
@@ -18,8 +19,12 @@ importlib.reload(ui)  # pick up ui.py changes on hot redeploy
 from ui import GOLD, GREEN, GREY, NAVY, RED, intro, note, setup, takeaway, wrap
 from valueos import engine as E
 from valueos import portfolio as P
+from valueos import pipeline as PL
+from valueos import report as R
 E = importlib.reload(E)  # hot redeploys keep old modules loaded otherwise
 P = importlib.reload(P)
+PL = importlib.reload(PL)
+R = importlib.reload(R)
 
 st.set_page_config(page_title="ValueOS", page_icon="📊", layout="wide")
 setup()
@@ -55,20 +60,14 @@ def load_sample():
 
 def read_upload(f):
     try:
-        return (pd.read_csv(f, sep=None, engine="python", encoding="utf-8-sig")
+        return (pd.read_csv(f, **PL.READ_CSV_KW)
                 if f.name.lower().endswith(".csv") else pd.read_excel(f))
     except Exception as exc:  # noqa: BLE001
         st.sidebar.error(f"Could not read {f.name}: {exc}")
         return None
 
 
-def to_csv(df: pd.DataFrame) -> bytes:
-    """CSV export with spreadsheet formula injection escaped."""
-    out = df.copy()
-    for c in out.columns:
-        if out[c].dtype == object:
-            out[c] = out[c].map(lambda v: "'" + v if isinstance(v, str) and v[:1] in "=+-@" else v)
-    return out.to_csv(index=False).encode()
+to_csv = R.safe_csv
 
 
 # ---------------- sidebar ----------------
@@ -120,41 +119,23 @@ st.title("ValueOS")
 intro("What every software investment is worth: cost, use and proven value per app, the savings you can act on, "
       "and a business case for the next purchase. All math is deterministic and shows its inputs.")
 
-problems = []
 if txn is None or apps is None:
     st.info("Upload a spend file and an apps file in the left panel, or switch back to the sample company.")
     st.stop()
-problems += P.validate(txn, P.TXN_COLS, "Spend file")
-problems += P.validate(apps, P.APP_COLS, "Apps file")
-if claims is not None and (not claims.empty or set(P.CLAIM_COLS) - set(claims.columns)):
-    problems += P.validate(claims, P.CLAIM_COLS, "Value file")
-problems += P.validate(fx_df, ["currency", "usd_per_unit"], "FX file")
-if problems:
-    for msg in problems:
+overrides = st.session_state.setdefault("vendor_overrides", {})
+claims_all = claims.copy() if claims is not None else pd.DataFrame(columns=P.CLAIM_COLS)
+ws = PL.run_workspace(txn, apps, claims_all, fx_df, as_of, classes, util_floor, window, overrides)
+if not ws.ok:
+    for msg in ws.problems:
         st.error(msg)
     st.stop()
-
-apps = apps.copy()
-apps["app"] = apps["app"].astype(str).str.strip()
-seat_raw = apps["purchased_seats"].copy()
-apps["purchased_seats"] = pd.to_numeric(apps["purchased_seats"], errors="coerce")
-unreadable_seats = apps.loc[apps["purchased_seats"].isna(), "app"].tolist()
-apps["purchased_seats"] = apps["purchased_seats"].fillna(0).astype(int)
-unreported_active = apps.loc[pd.to_numeric(apps["active_users_30d"], errors="coerce").isna(), "app"].tolist()
-apps["active_users_30d"] = pd.to_numeric(apps["active_users_30d"], errors="coerce")  # blank stays unknown, not 0
-fx = {str(r["currency"]).upper(): float(r["usd_per_unit"]) for _, r in fx_df.iterrows()
-      if pd.notna(pd.to_numeric(r["usd_per_unit"], errors="coerce"))}
-overrides = st.session_state.setdefault("vendor_overrides", {})
-ledger, issues = P.prepare_transactions(txn, apps, fx, overrides)
-claims_all = claims.copy() if claims is not None else pd.DataFrame(columns=P.CLAIM_COLS)
+apps, ledger, issues, roll = ws.apps, ws.ledger, ws.issues, ws.rollup
+unreadable_seats, unreported_active = ws.unreadable_seats, ws.unreported_active
+claims_checked, tot, ops = ws.claims_checked, ws.totals, ws.opportunities
 as_of_ts = pd.Timestamp(as_of)
-roll = P.app_rollup(ledger, apps, claims_all, as_of_ts, classes)
-claims_checked = P.eligible_claims(claims_all, apps["app"], classes) if not claims_all.empty else None
-tot = P.portfolio_totals(roll)
-ops = P.opportunities(roll, as_of_ts, util_floor=util_floor, renewal_window_days=window)
 ops_total = float(ops.loc[ops["counts_in_total"], "mid"].sum()) if not ops.empty else 0.0
 high = ops[ops["confidence"] == "High"] if not ops.empty else ops
-recon = P.reconciliation_summary(ledger)
+recon = ws.reconciliation
 no_value = roll[~roll["has_value"] & (roll["tco_12m"] > 0)]
 
 if float(tot["cost_all"]) == 0:
@@ -172,7 +153,7 @@ st.markdown(
        else f"Return unknown: {tot['roi'].reason}</div>")
     + f"<div style='font-size:1.05rem;color:#111'>{k(ops_total)} a year in savings ideas "
     f"({len(high)} high confidence). "
-    + (f"Best: <b>{best.iloc[0]['app']}</b> at {p(best.iloc[0]['roi'])}. " if len(best) else "")
+    + (f"Best: <b>{html.escape(str(best.iloc[0]['app']))}</b> at {p(best.iloc[0]['roi'])}. " if len(best) else "")
     + (f"<b>{len(no_value)}</b> apps ({k(no_value['tco_12m'].sum())}) have no evidence yet, so their return is unknown."
        if len(no_value) else "")
     + "</div></div>", unsafe_allow_html=True)
@@ -236,7 +217,7 @@ with tabs[0]:
         if ops.empty:
             st.write("No savings ideas under the current rules.")
         for _, o in ops[ops["counts_in_total"]].sort_values("mid", ascending=False).head(5).iterrows():
-            st.markdown(f"**{o['app']}** · {o['type']}  \n{o['action']}  \n"
+            st.markdown(f"**{html.escape(str(o['app']))}** · {o['type']}  \n{html.escape(str(o['action']))}  \n"
                         f"<span style='color:{GREEN};font-weight:600'>{k(o['low'])} to {k(o['high'])} a year</span>"
                         f" · {o['confidence']} confidence", unsafe_allow_html=True)
     st.subheader("Spend by month")
@@ -525,18 +506,10 @@ with tabs[6]:
     ]
     for ln in lines:
         st.markdown(f"- {ln}")
-    html = ("<html><head><meta charset='utf-8'><title>ValueOS report</title><style>body{font-family:Arial;"
-            "max-width:900px;margin:30px auto;color:#111}table{border-collapse:collapse;width:100%}td,th{border:1px "
-            "solid #ccc;padding:6px;font-size:13px}th{background:#EEF2FB}</style></head><body>"
-            f"<h1>ValueOS report: {workspace}</h1><p>12 months ending {as_of:%B %d, %Y}. Evidence counted: "
-            f"{', '.join(classes)}. Amounts in USD.</p><ul>" + "".join(f"<li>{ln}</li>" for ln in lines) + "</ul>"
-            "<h2>Apps</h2>" + view.to_html(index=False, float_format=lambda v: f"{v:,.0f}", na_rep="n/a")
-            + "<h2>Savings ideas</h2>" + (ops[["app", "type", "action", "low", "high", "confidence"]]
-                                         .to_html(index=False, float_format=lambda v: f"{v:,.0f}") if not ops.empty else "")
-            + "<h2>Method</h2><p>ROI = (value - cost) / cost from portfolio totals. Value counts approved, non "
-              "projected claims; overlapping claims once. Missing evidence is shown as n/a, never 0%.</p>"
-            + "</body></html>")
-    st.download_button("Download report (HTML, opens in any browser and prints to PDF)", html.encode(),
+    report_html = R.build_report_html(
+        workspace, f"{as_of:%B %d, %Y}", classes, lines, view,
+        ops[["app", "type", "action", "low", "high", "confidence"]] if not ops.empty else ops)
+    st.download_button("Download report (HTML, opens in any browser and prints to PDF)", report_html.encode(),
                        "valueos_report.html", mime="text/html", type="primary")
 
 # ---------------- methodology ----------------

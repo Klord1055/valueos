@@ -1,0 +1,67 @@
+{
+  "description": "Foreign currency, a refund typed as a positive number, a credit typed as negative, and a padded lowercase currency code in the FX table.",
+  "as_of": "2026-10-31",
+  "hand_calc": [
+    "T1 1000 EUR x 1.10 = 1100; T2 200 GBP x 1.25 = 250; T3 refund 100 EUR -> -110; T4 credit -50; T5 1100",
+    "Total 1100 + 250 - 110 - 50 + 1100 = 2290; recurring 2200; one time 250",
+    "ROI = (3000 - 2290) / 2290 = 31.0044%",
+    "4 active of 10 seats; target round(4 / 0.8) = 5; spare 5 x (2200 / 10 = 220) = 1100, low 660",
+    "Renews Jan 15 2027 = 76 days out, inside 120; idea 3% to 10% of 2200 = 66 to 220",
+    "Both ideas are on Slack, so only the larger (reclaim, mid 880) counts in the total"
+  ],
+  "problems": [],
+  "reconciliation": {
+    "rows": 5,
+    "matched": 5,
+    "unmatched": 0,
+    "excluded": 0,
+    "unmatched_usd": 0,
+    "total_usd": 2290
+  },
+  "issues": {},
+  "ledger": {
+    "T3": {
+      "amount_usd": -110
+    },
+    "T4": {
+      "amount_usd": -50
+    },
+    "T2": {
+      "amount_usd": 250
+    }
+  },
+  "apps": {
+    "Slack": {
+      "tco_12m": 2290,
+      "recurring": 2200,
+      "one_time": 250,
+      "economic_value": 3000,
+      "cash_value": 3000,
+      "roi": 31.004366812227072,
+      "utilization": 40
+    }
+  },
+  "totals": {
+    "cost_all": 2290,
+    "cost": 2290,
+    "value": 3000,
+    "cash": 3000,
+    "roi": 31.004366812227072,
+    "cash_roi": 31.004366812227072
+  },
+  "opportunities": [
+    {
+      "app": "Slack",
+      "type": "Reclaim unused licenses",
+      "low": 660,
+      "high": 1100
+    },
+    {
+      "app": "Slack",
+      "type": "Renewal coming up",
+      "low": 66,
+      "high": 220
+    }
+  ],
+  "ops_total": 880
+}

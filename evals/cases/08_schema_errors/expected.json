@@ -1,0 +1,8 @@
+{
+  "description": "A spend file missing a column and an apps file with the same app twice (once with padding). The run must stop with plain errors, not partial numbers.",
+  "as_of": "2026-10-31",
+  "problems": [
+    "Spend file is missing column(s): currency.",
+    "Apps file lists Slack more than once. Keep one row per app."
+  ]
+}
