@@ -1,0 +1,5 @@
+txn_id,date,vendor,amount,currency,department,type
+T1,2026-05-01,Microsoft,500,USD,IT,recurring
+T2,2026-05-02,MSFT,300,USD,IT,recurring
+T3,2026-05-03,Microsoft Azure,200,USD,IT,recurring
+T4,2026-05-04,Microsoft Teams Premium,40,USD,IT,recurring

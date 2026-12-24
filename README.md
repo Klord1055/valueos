@@ -29,7 +29,7 @@ Tests check the math against worked examples: a $72K cost with $198K of benefit 
 
 ## Evals on messy files
 
-Ten hand-calculated cases in [`evals/`](evals/README.md) throw real export mess at the app: currency symbols, mixed date formats, duplicates, refunds typed with the wrong sign, two apps from one vendor, hostile text. They pass 191 of 191 checks. Two controls keep the score honest: every case fails when scored against another case's answers, and seven planted bugs are each caught. The same cases scored 144 of 191 on the code before the evals, and [the failure log](evals/FAILURE_LOG.md) lists what was fixed.
+Twelve hand-calculated cases in [`evals/`](evals/README.md) throw real export mess at the app: currency symbols, mixed date formats, duplicates, refunds typed with the wrong sign, two apps from one vendor, day first dates, hostile text. They pass 215 of 215 checks. Three controls keep the score honest: every answer nudged by 1% fails, every case fails when scored against another case's answers, and nine planted bugs are each caught. The same cases scored 157 of 215 on the code before the evals, and [the failure log](evals/FAILURE_LOG.md) lists what was fixed.
 
 ## Tech
 

@@ -1,6 +1,6 @@
 # Failure log
 
-Every failure the evals found, the evidence, and the fix. Nothing here is waived.
+Every failure the evals or the independent review found, the evidence, and the fix. Nothing here is waived.
 
 | # | Found by | What went wrong | Evidence before the fix | Fix | Now |
 |---|---|---|---|---|---|
@@ -9,6 +9,9 @@ Every failure the evals found, the evidence, and the fix. Nothing here is waived
 | F3 | 06 | A negative value claim was counted and lowered value | A -$4,000 approved verified claim counted with no note | Negative claims are not counted and carry a note | Pass |
 | F4 | 07 | App names and the workspace name went into the HTML report and two on-page cards without escaping | Report HTML built by string joins in `app.py`; `<script>` in an app name reached the file | Report built in `valueos/report.py` with every value escaped; on-page cards escape app names and actions | Pass |
 | F5 | 07 | CSV export only neutralised formulas in text columns and missed tab and carriage return starts | `to_csv` checked `= + - @` on object columns only | `safe_csv` covers `= + - @`, tab and carriage return in every non numeric column and the headers | Pass |
+| F7 | review, 12 | A vendor string that was only the start of two app names, such as Microsoft for Microsoft Teams and Microsoft 365, went to the first app | `match_vendor('Microsoft')` returned Microsoft Teams with no issue | A string that could extend to more than one app is Ambiguous vendor | Pass |
+| F8 | review, 12 | A manual mapping for a bare vendor also captured longer names, so Microsoft Azure followed a mapping meant for Microsoft | Azure charges went to the mapped app | Manual mappings match the exact name only | Pass |
+| F9 | review, 11 | Day first files were read inconsistently: 13/02 as day first but 03/02 as month first, which can move a line in or out of the 12 months | 03/02/2026 read as March 2 in a day first file | The file's own dates decide the order; a date is flagged only when the file does not settle it | Pass |
 | F6 | large file | Vendor matching ran once per line, sorting the vendor map each time | 200,000 lines: 12.4 s in matching alone | Match once per distinct vendor name | 2.9 s for the whole run |
 
 ## Open

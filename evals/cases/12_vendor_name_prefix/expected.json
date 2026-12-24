@@ -1,0 +1,57 @@
+{
+  "description": "Two Microsoft apps billed under the vendor code MSFT. A charge that just says Microsoft could be either app; Microsoft Azure is neither; a manual mapping of Microsoft must not spread to Azure.",
+  "as_of": "2026-10-31",
+  "hand_calc": [
+    "'Microsoft' is the start of both app names -> Ambiguous vendor, unmatched 500",
+    "MSFT is the vendor of both apps -> Ambiguous vendor, unmatched 300",
+    "'Microsoft Azure' matches no app name or vendor -> Unmatched vendor 200",
+    "'Microsoft Teams Premium' contains the app name Microsoft Teams -> Teams 40",
+    "Unmatched 500 + 300 + 200 = 1000 of 1040"
+  ],
+  "problems": [],
+  "reconciliation": {
+    "rows": 4,
+    "matched": 1,
+    "unmatched": 3,
+    "excluded": 0,
+    "unmatched_usd": 1000,
+    "total_usd": 1040
+  },
+  "issues": {
+    "Ambiguous vendor": 2,
+    "Unmatched vendor": 1
+  },
+  "apps": {
+    "Microsoft Teams": {
+      "tco_12m": 40
+    },
+    "Microsoft 365": {
+      "tco_12m": 0
+    }
+  },
+  "variants": [
+    {
+      "name": "map_bare_microsoft_to_365",
+      "overrides": {
+        "Microsoft": "Microsoft 365"
+      },
+      "hand_calc": [
+        "The mapping covers the exact name 'Microsoft' only: 365 = 500; Azure stays unmatched"
+      ],
+      "reconciliation": {
+        "matched": 2,
+        "unmatched": 2,
+        "unmatched_usd": 500
+      },
+      "issues": {
+        "Ambiguous vendor": 1,
+        "Unmatched vendor": 1
+      },
+      "apps": {
+        "Microsoft 365": {
+          "tco_12m": 500
+        }
+      }
+    }
+  ]
+}

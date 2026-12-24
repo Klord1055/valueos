@@ -24,9 +24,9 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from valueos import pipeline as PL  # noqa: E402
-from valueos import portfolio as P  # noqa: E402
-from valueos import report as R  # noqa: E402
+from valueos import pipeline as PL
+from valueos import portfolio as P
+from valueos import report as R
 
 CASES = ROOT / "evals" / "cases"
 MONEY_TOL = 0.01
@@ -80,8 +80,10 @@ def tol_for(key: str) -> float:
 
 def check_numbers(res: CaseResult, label: str, expected: dict, actual: dict) -> None:
     for k, v in expected.items():
-        got = actual.get(k) if isinstance(actual, dict) else None
-        res.add(f"{label}.{k}", same(v, got, tol_for(k)), f"expected {v}, got {num(got)}")
+        present = isinstance(actual, dict) and k in actual
+        got = actual.get(k) if present else None
+        res.add(f"{label}.{k}", present and same(v, got, tol_for(k)),
+                f"expected {v}, got {num(got) if present else 'no such field'}")
 
 
 def score(exp: dict, inputs: dict, res: CaseResult, overrides=None, classes=None, prefix="") -> None:
@@ -172,7 +174,7 @@ def run_case(case_dir: Path, expected_from: Path | None = None) -> CaseResult:
         for v in exp.get("variants", []):
             score({**{k: x for k, x in v.items() if k not in ("name", "overrides", "classes")}, "as_of": exp.get("as_of")},
                   inputs, res, v.get("overrides"), v.get("classes"), prefix=f"[{v['name']}] ")
-    except Exception as exc:  # noqa: BLE001 - a crash is a failed case, recorded with its message
+    except Exception as exc:
         res.add("no_crash", False, f"{type(exc).__name__}: {exc}")
     return res
 
@@ -243,6 +245,16 @@ def _average_roi(orig):
     return f
 
 
+def _first_prefix_wins(raw, vmap):
+    n = P.normalize_name(raw)
+    if n in vmap:
+        return vmap[n]
+    for key, app in sorted(vmap.items(), key=lambda kv: -len(kv[0])):
+        if key and (key in n.split() or n.startswith(key + " ") or key.startswith(n + " ")):
+            return app
+    return None
+
+
 class _NoEscape:
     @staticmethod
     def escape(s, quote=True):
@@ -257,7 +269,43 @@ MUTANTS = {
     "portfolio ROI as average of app ROIs": lambda: (P, "portfolio_totals", _average_roi(P.portfolio_totals)),
     "strict date parsing": lambda: (P, "parse_dates", lambda s: pd.to_datetime(s, errors="coerce")),
     "report text not escaped": lambda: (R, "html", _NoEscape),
+    "slash dates always month first": lambda: (P, "slash_order", lambda s: None),
+    "vendor name prefix given to the first app": lambda: (P, "match_vendor", _first_prefix_wins),
 }
+
+
+NUMERIC_SECTIONS = ("reconciliation", "totals")
+
+
+def perturbations(exp: dict):
+    """Every numeric answer in a case, nudged by 1% (or by 1 when it is zero), one at a time."""
+    def nudge(v):
+        return v + (abs(v) * 0.01 if v else 1)
+    for section in NUMERIC_SECTIONS:
+        for k, v in exp.get(section, {}).items():
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                yield f"{section}.{k}", {**exp, section: {**exp[section], k: nudge(v)}}
+    for app, fields in exp.get("apps", {}).items():
+        for k, v in fields.items():
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                yield f"apps.{app}.{k}", {**exp, "apps": {**exp["apps"], app: {**fields, k: nudge(v)}}}
+    if exp.get("opportunities"):
+        o = exp["opportunities"]
+        yield "opportunities.high", {**exp, "opportunities": [{**o[0], "high": nudge(o[0]["high"])}] + o[1:]}
+
+
+def run_perturbations() -> list[tuple[str, str]]:
+    """Each nudged answer must fail. A nudge that still passes means that check cannot tell right from wrong."""
+    blind = []
+    for d in case_dirs():
+        exp = json.loads((d / "expected.json").read_text())
+        inputs = load_inputs(d)
+        for name, wrong in perturbations(exp):
+            res = CaseResult(d.name)
+            score({k: v for k, v in wrong.items() if k != "variants"}, inputs, res)
+            if res.ok:
+                blind.append((d.name, name))
+    return blind
 
 
 @contextlib.contextmanager
@@ -283,8 +331,17 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--swap", action="store_true")
     ap.add_argument("--mutants", action="store_true")
+    ap.add_argument("--perturb", action="store_true")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+
+    if args.perturb:
+        total = sum(len(list(perturbations(json.loads((d / "expected.json").read_text())))) for d in case_dirs())
+        blind = run_perturbations()
+        for case, name in blind:
+            print(f"BLIND  {case}: {name} still passes when its answer is 1% off")
+        print(f"Perturbed answers: {total - len(blind)}/{total} rejected")
+        return 1 if blind else 0
 
     if args.mutants:
         caught = run_mutants()

@@ -8,9 +8,9 @@ import pandas as pd
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "evals"))
-import run_evals as EV  # noqa: E402
+import run_evals as EV
 
-from valueos import pipeline as PL  # noqa: E402
+from valueos import pipeline as PL
 
 LARGE_ROWS = 200_000
 LARGE_FILE_SECONDS = 30
@@ -32,6 +32,10 @@ def test_swapped_answers_fail():
 def test_planted_bug_is_caught(mutant):
     with EV.planted(mutant):
         assert any(not r.ok for r in EV.run_suite()), f"no case caught: {mutant}"
+
+
+def test_every_answer_is_sensitive_to_a_one_percent_error():
+    assert not EV.run_perturbations()
 
 
 def test_suite_is_deterministic():

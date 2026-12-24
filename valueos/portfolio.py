@@ -6,6 +6,7 @@ synthetic sample workspace or on a user's own CSV files.
 from __future__ import annotations
 
 import re
+import warnings
 from decimal import Decimal
 
 import pandas as pd
@@ -53,7 +54,8 @@ AMBIGUOUS = "__ambiguous__"
 
 def build_vendor_map(apps: pd.DataFrame, overrides: dict | None = None) -> dict:
     """normalized vendor or app name -> app. A vendor shared by two apps maps to AMBIGUOUS, so its
-    charges are never silently given to one of them. App names and manual overrides win."""
+    charges are never silently given to one of them. App names win over vendors. Overrides are kept
+    for callers that want one map; prepare_transactions applies them as exact matches only."""
     by_vendor: dict[str, set] = {}
     for _, r in apps.iterrows():
         by_vendor.setdefault(normalize_name(r["vendor"]), set()).add(r["app"])
@@ -66,15 +68,21 @@ def build_vendor_map(apps: pd.DataFrame, overrides: dict | None = None) -> dict:
 
 
 def match_vendor(raw: str, vmap: dict) -> str | None:
-    """App for a raw vendor string, AMBIGUOUS when it names a vendor shared by several apps, else None."""
+    """App for a raw vendor string, AMBIGUOUS when it could be more than one app, else None.
+    A longer key that the vendor string contains wins ('microsoft teams' beats 'microsoft'). A vendor
+    string that is only the start of several keys ('microsoft' for 'microsoft teams' and
+    'microsoft 365') is ambiguous."""
     n = normalize_name(raw)
     if n in vmap:
         return vmap[n]
-    # token containment: 'slack technologies' -> 'slack'; longest key first so 'microsoft teams' beats 'microsoft'
-    for key, app in sorted(vmap.items(), key=lambda kv: -len(kv[0])):
-        if key and (key in n.split() or n.startswith(key + " ") or key.startswith(n + " ")):
-            return app
-    return None
+    contained = sorted(((k, a) for k, a in vmap.items() if k and (k in n.split() or n.startswith(k + " "))),
+                       key=lambda kv: -len(kv[0]))
+    if contained:
+        return contained[0][1]
+    extends = {a for k, a in vmap.items() if k.startswith(n + " ")} if n else set()
+    if len(extends) == 1:
+        return extends.pop()
+    return AMBIGUOUS if extends else None
 
 
 # ---------- reconciliation ----------
@@ -87,8 +95,9 @@ def prepare_transactions(txns: pd.DataFrame, apps: pd.DataFrame, fx: dict, overr
     t["amount"] = parse_money(t["amount"])
     t["currency"] = t["currency"].fillna("USD").str.upper().str.strip()
     t["type"] = t["type"].fillna("recurring").str.lower().str.strip()
-    vmap = build_vendor_map(apps, overrides)
-    lookup = {v: match_vendor(v, vmap) for v in t["vendor"].astype(str).unique()}
+    vmap = build_vendor_map(apps)
+    exact = {normalize_name(k): v for k, v in (overrides or {}).items()}
+    lookup = {v: exact.get(normalize_name(v)) or match_vendor(v, vmap) for v in t["vendor"].astype(str).unique()}
     t["app"] = t["vendor"].astype(str).map(lookup)
     ambiguous = t["app"] == AMBIGUOUS
     t.loc[ambiguous, "app"] = None
@@ -152,22 +161,40 @@ def clean_text(s: pd.Series) -> pd.Series:
 SLASH_DATE = r"^\s*(\d{1,2})/(\d{1,2})/(\d{2,4})\s*$"
 
 
+def slash_order(s: pd.Series) -> str | None:
+    """'day' or 'month' when the file's slash dates show which part comes first, else None.
+    13/02/2026 shows day first; 02/13/2026 shows month first; a file with both shows neither."""
+    parts = s.astype("string").str.extract(SLASH_DATE)
+    first, second = pd.to_numeric(parts[0]), pd.to_numeric(parts[1])
+    day_first, month_first = bool((first > 12).any()), bool((second > 12).any())
+    if day_first != month_first:
+        return "day" if day_first else "month"
+    return None
+
+
 def parse_dates(s: pd.Series) -> pd.Series:
-    """ISO dates first; every other row is read on its own (US month first), so one export with mixed
-    formats or stray spaces does not turn most rows into bad dates."""
+    """ISO dates first; every other row is read on its own, so one export with mixed formats or stray
+    spaces does not turn most rows into bad dates. Slash dates follow the order the file itself shows,
+    and month first when the file does not show one."""
     text = s.astype("string").str.strip()
-    iso = pd.to_datetime(text, errors="coerce", format="%Y-%m-%d")
-    rest = iso.isna() & text.notna() & (text != "")
+    out = pd.to_datetime(text, errors="coerce", format="%Y-%m-%d")
+    rest = out.isna() & text.notna() & (text != "")
     if rest.any():
-        iso.loc[rest] = pd.to_datetime(text[rest], errors="coerce", format="mixed", dayfirst=False)
-    return iso
+        dayfirst = slash_order(text) == "day"
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            read = {v: pd.to_datetime(v, errors="coerce", dayfirst=dayfirst) for v in text[rest].unique()}
+        out.loc[rest] = text[rest].map(read)
+    return out
 
 
 def ambiguous_day_month(s: pd.Series) -> pd.Series:
-    """True where a slash date could be read either way, such as 02/03/2026."""
+    """True where a slash date could be read either way, such as 02/03/2026, and the file does not show
+    which part comes first."""
     parts = s.astype("string").str.extract(SLASH_DATE)
     first, second = pd.to_numeric(parts[0]), pd.to_numeric(parts[1])
-    return ((first <= 12) & (second <= 12) & (first != second)).fillna(False).astype(bool)
+    could_be_either = ((first <= 12) & (second <= 12) & (first != second)).fillna(False).astype(bool)
+    return could_be_either & (slash_order(s) is None)
 
 
 def parse_money(s: pd.Series) -> pd.Series:

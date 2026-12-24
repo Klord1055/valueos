@@ -1,0 +1,30 @@
+{
+  "description": "A European export: every slash date is day first, which the file shows through 13/02 and 28/02. 01/11/2025 must be November 1, inside the 12 months, not January 11, outside it.",
+  "as_of": "2026-10-31",
+  "hand_calc": [
+    "13/02 and 28/02 can only be day first, so the whole file is day first",
+    "T2 03/02/2026 = Feb 3; T4 01/11/2025 = Nov 1 2025, after the Oct 31 2025 window start",
+    "All four lines count: 4 x 100 = 400, and no date is flagged because the file settles the order"
+  ],
+  "problems": [],
+  "reconciliation": {
+    "rows": 4,
+    "matched": 4,
+    "excluded": 0,
+    "total_usd": 400
+  },
+  "issues": {},
+  "ledger": {
+    "T2": {
+      "date": "2026-02-03"
+    },
+    "T4": {
+      "date": "2025-11-01"
+    }
+  },
+  "apps": {
+    "Slack": {
+      "tco_12m": 400
+    }
+  }
+}
