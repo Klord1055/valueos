@@ -47,6 +47,6 @@ python -m pytest -q                  # all of the above as hard gates, plus a 20
 | Swapped answers | 12 of 12 failed, as they must |
 | Planted bugs | 9 of 9 caught |
 | 200,000 row file | 2.9 s end to end (the matching step alone took 12.4 s before) |
-| pytest | 58 passed |
+| pytest | 60 passed |
 
 What failed before and how it was fixed is in [FAILURE_LOG.md](FAILURE_LOG.md).
