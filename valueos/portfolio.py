@@ -9,6 +9,7 @@ import re
 import warnings
 from decimal import Decimal
 
+import numpy as np
 import pandas as pd
 
 from .engine import D, Result, cost_per_active_user, roi, utilization
@@ -35,8 +36,15 @@ def validate(df: pd.DataFrame, required: list[str], name: str) -> list[str]:
     if df.empty:
         return [f"{name} has no rows."]
     if name == "Apps file":
-        names = df["app"].astype(str).str.strip()
-        d = sorted(names[names.duplicated()].unique())
+        names = df["app"].fillna("").astype(str).str.strip()
+        if (names == "").any():
+            return [f"Apps file has {int((names == '').sum())} row(s) with no app name."]
+        first: dict[str, str] = {}
+        counts: dict[str, int] = {}
+        for n in names:
+            first.setdefault(n.casefold(), n)
+            counts[n.casefold()] = counts.get(n.casefold(), 0) + 1
+        d = sorted(first[k] for k, c in counts.items() if c > 1)
         if d:
             return [f"Apps file lists {', '.join(d)} more than once. Keep one row per app."]
     return []
@@ -183,9 +191,16 @@ def parse_dates(s: pd.Series) -> pd.Series:
         dayfirst = slash_order(text) == "day"
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", UserWarning)
-            read = {v: pd.to_datetime(v, errors="coerce", dayfirst=dayfirst) for v in text[rest].unique()}
+            read = {v: naive(pd.to_datetime(v, errors="coerce", dayfirst=dayfirst)) for v in text[rest].unique()}
         out.loc[rest] = text[rest].map(read)
     return out
+
+
+def naive(ts):
+    """A time zone stamp such as 2026-01-16T08:00:00Z becomes a plain date and time, so one column can mix them."""
+    if ts is pd.NaT or ts is None or pd.isna(ts):
+        return pd.NaT
+    return ts.tz_convert(None) if ts.tzinfo is not None else ts
 
 
 def ambiguous_day_month(s: pd.Series) -> pd.Series:
@@ -198,7 +213,12 @@ def ambiguous_day_month(s: pd.Series) -> pd.Series:
 
 
 def parse_money(s: pd.Series) -> pd.Series:
-    return pd.to_numeric(s.astype(str).str.replace(r"[$,\s]", "", regex=True), errors="coerce")
+    """'$1,200.00' -> 1200; accounting style '(1,200.00)' -> -1200. Text, blanks and infinities -> NaN."""
+    text = s.astype(str).str.replace(r"[$,\s]", "", regex=True)
+    negative = text.str.fullmatch(r"\(.*\)")
+    value = pd.to_numeric(text.str.strip("()"), errors="coerce")
+    value = value.where(~negative, -value.abs())
+    return value.where(np.isfinite(value))
 
 
 def eligible_claims(claims: pd.DataFrame, known_apps=None, classes=None) -> pd.DataFrame:

@@ -59,12 +59,10 @@ def load_sample():
 
 
 def read_upload(f):
-    try:
-        return (pd.read_csv(f, **PL.READ_CSV_KW)
-                if f.name.lower().endswith(".csv") else pd.read_excel(f))
-    except Exception as exc:  # noqa: BLE001
-        st.sidebar.error(f"Could not read {f.name}: {exc}")
-        return None
+    df, problem = PL.read_table(f.getvalue(), f.name)
+    if problem:
+        st.sidebar.error(problem)
+    return df
 
 
 to_csv = R.safe_csv

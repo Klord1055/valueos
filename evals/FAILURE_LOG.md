@@ -14,6 +14,19 @@ Every failure the evals or the independent review found, the evidence, and the f
 | F9 | review, 11 | Day first files were read inconsistently: 13/02 as day first but 03/02 as month first, which can move a line in or out of the 12 months | 03/02/2026 read as March 2 in a day first file | The file's own dates decide the order; a date is flagged only when the file does not settle it | Pass |
 | F6 | large file | Vendor matching ran once per line, sorting the vendor map each time | 200,000 lines: 12.4 s in matching alone | Match once per distinct vendor name | 2.9 s for the whole run |
 
+## Stress test, December 24, 2026
+
+| # | Input | Before | Fix | Now |
+|---|---|---|---|---|
+| S1 | An amount of `inf` | Crash (Decimal error) | Infinite amounts are Bad amount | Pass |
+| S2 | Dates with times and a time zone (`2026-01-16T08:00:00Z`) in one column | Crash | Time zone stamps become plain dates and times | Pass |
+| S3 | Accounting negatives `(1,200.00)` | Bad amount, line dropped | Read as -1,200 | Pass |
+| S4 | Headers like ` TXN_ID ` or `Date` | Stopped: missing columns | Headers are trimmed and lowercased | Pass |
+| S5 | CSV saved by Excel on Windows (cp1252) or as UTF-16 | Could not read the file | Upload reader tries UTF-8, UTF-16 and cp1252 | Pass |
+| S6 | The same app twice in different case, or an app with no name | Silently merged or kept as `nan` | Stopped with a plain error | Pass |
+
+18 stress tests hold these, plus huge amounts, 50,000 character names, hostile text, repeated runs and 1,000,000 messy rows (about 15 s). 9 of the 18 fail on the code before this round.
+
 ## Open
 
 | # | What | Why it is open |
