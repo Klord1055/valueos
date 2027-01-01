@@ -6,6 +6,7 @@ checks the exact path a user's upload takes.
 from __future__ import annotations
 
 import io
+import math
 from dataclasses import dataclass
 
 import pandas as pd
@@ -94,7 +95,7 @@ def fx_table(fx_df: pd.DataFrame) -> dict[str, float]:
     rates = {}
     for _, r in fx_df.iterrows():
         rate = pd.to_numeric(r["usd_per_unit"], errors="coerce")
-        if pd.notna(rate) and rate > 0:
+        if pd.notna(rate) and math.isfinite(rate) and rate > 0:
             rates[str(r["currency"]).strip().upper()] = float(rate)
     return rates
 

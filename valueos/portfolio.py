@@ -30,6 +30,8 @@ def validate(df: pd.DataFrame, required: list[str], name: str) -> list[str]:
     """Plain English problems with an uploaded table. Empty list means it can be used."""
     if df is None:
         return [f"{name} could not be read."]
+    if not df.columns.is_unique:
+        return [f"{name} has duplicate column names after normalization. Rename repeated columns."]
     missing = [c for c in required if c not in df.columns]
     if missing:
         return [f"{name} is missing column(s): {', '.join(missing)}."]
@@ -52,6 +54,8 @@ def validate(df: pd.DataFrame, required: list[str], name: str) -> list[str]:
 
 def normalize_name(s: str) -> str:
     """Lowercase, strip punctuation and legal suffixes, so 'ZOOM VIDEO COMMUNICATIONS INC.' matches 'zoom'."""
+    if pd.isna(s):
+        return ""
     s = re.sub(r"[^a-z0-9 ]", " ", str(s).lower())
     s = re.sub(r"\b(inc|llc|ltd|corp|corporation|co|com|communications|technologies|software|plc|gmbh)\b", " ", s)
     return re.sub(r"\s+", " ", s).strip()
@@ -66,10 +70,16 @@ def build_vendor_map(apps: pd.DataFrame, overrides: dict | None = None) -> dict:
     for callers that want one map; prepare_transactions applies them as exact matches only."""
     by_vendor: dict[str, set] = {}
     for _, r in apps.iterrows():
-        by_vendor.setdefault(normalize_name(r["vendor"]), set()).add(r["app"])
+        key = normalize_name(r["vendor"])
+        if key:
+            by_vendor.setdefault(key, set()).add(r["app"])
     m = {k: (next(iter(v)) if len(v) == 1 else AMBIGUOUS) for k, v in by_vendor.items()}
-    for _, r in apps.iterrows():
-        m[normalize_name(r["app"])] = r["app"]
+    aliases = {}
+    for app in apps["app"]:
+        key = normalize_name(app)
+        if key:
+            aliases[key] = app if key not in aliases or aliases[key] == app else AMBIGUOUS
+    m.update(aliases)
     for k, v in (overrides or {}).items():
         m[normalize_name(k)] = v
     return m
@@ -81,6 +91,8 @@ def match_vendor(raw: str, vmap: dict) -> str | None:
     string that is only the start of several keys ('microsoft' for 'microsoft teams' and
     'microsoft 365') is ambiguous."""
     n = normalize_name(raw)
+    if not n:
+        return None
     if n in vmap:
         return vmap[n]
     contained = sorted(((k, a) for k, a in vmap.items() if k and (k in n.split() or n.startswith(k + " "))),
@@ -97,7 +109,8 @@ def match_vendor(raw: str, vmap: dict) -> str | None:
 
 def prepare_transactions(txns: pd.DataFrame, apps: pd.DataFrame, fx: dict, overrides: dict | None = None):
     """Returns (clean ledger, issues table). Original rows are never altered; we add columns."""
-    t = txns.copy()
+    # Row labels may repeat when source tables are concatenated.
+    t = txns.reset_index(drop=True).copy()
     raw_dates = t["date"]
     t["date"] = parse_dates(raw_dates)
     t["amount"] = parse_money(t["amount"])
@@ -105,8 +118,9 @@ def prepare_transactions(txns: pd.DataFrame, apps: pd.DataFrame, fx: dict, overr
     t["type"] = t["type"].fillna("recurring").str.lower().str.strip()
     vmap = build_vendor_map(apps)
     exact = {normalize_name(k): v for k, v in (overrides or {}).items()}
-    lookup = {v: exact.get(normalize_name(v)) or match_vendor(v, vmap) for v in t["vendor"].astype(str).unique()}
-    t["app"] = t["vendor"].astype(str).map(lookup)
+    vendors = t["vendor"].fillna("").astype(str)
+    lookup = {v: exact.get(normalize_name(v)) or match_vendor(v, vmap) for v in vendors.unique() if normalize_name(v)}
+    t["app"] = vendors.map(lookup)
     ambiguous = t["app"] == AMBIGUOUS
     t.loc[ambiguous, "app"] = None
     t["fx_rate"] = t["currency"].map(lambda c: fx.get(c))
@@ -138,13 +152,14 @@ def prepare_transactions(txns: pd.DataFrame, apps: pd.DataFrame, fx: dict, overr
         "Mark it as a refund or credit")
     add(t[t["department"].isna() | (t["department"].astype(str).str.strip() == "")], "No department",
         lambda r: "department is blank", "Shows as Unallocated until filled")
-    dup_key = ["vendor", "amount", "date", "type"]
+    dup_key = ["vendor", "amount", "currency", "date", "type"]
     dups = t[t.duplicated(dup_key, keep="first") & t["date"].notna()]
-    add(dups, "Possible duplicate", lambda r: "same vendor, amount, date and type as an earlier line",
+    add(dups, "Possible duplicate", lambda r: "same vendor, amount, currency, date and type as an earlier line",
         "Excluded from totals; confirm with AP")
 
     t["excluded"] = t.index.isin(dups.index) | t["amount_usd"].isna() | t["date"].isna()
     t["department"] = t["department"].fillna("Unallocated").replace("", "Unallocated")
+    t.index = txns.index
     return t, pd.DataFrame(issues, columns=["txn_id", "issue", "detail", "how to fix"])
 
 
