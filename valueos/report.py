@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import html
 
+import unicodedata
+
 import pandas as pd
 
-FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
+FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r", "\n")
 REPORT_CSS = ("body{font-family:Arial;max-width:900px;margin:30px auto;color:#111}"
               "table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;font-size:13px}"
               "th{background:#EEF2FB}")
@@ -15,19 +17,24 @@ METHOD = ("ROI = (value - cost) / cost from portfolio totals. Value counts appro
 
 
 def neutralise_formula(v):
-    """A text cell that a spreadsheet would run as a formula gets a leading apostrophe."""
-    if isinstance(v, str) and v.startswith(FORMULA_STARTS):
-        return "'" + v
+    """Inspect display prefixes without changing ordinary text or numeric cells."""
+    if not isinstance(v, str):
+        return v
+    for char in v:
+        if unicodedata.normalize("NFKC", char).startswith(FORMULA_STARTS):
+            return "'" + v
+        if not char.isspace() and unicodedata.category(char) not in ("Cc", "Cf"):
+            break
     return v
 
 
 def safe_csv(df: pd.DataFrame) -> bytes:
     out = df.copy()
-    for c in out.columns:
-        if not pd.api.types.is_numeric_dtype(out[c]) and not pd.api.types.is_datetime64_any_dtype(out[c]):
-            out[c] = out[c].map(neutralise_formula)
+    for pos, (_, column) in enumerate(out.items()):
+        if not pd.api.types.is_numeric_dtype(column) and not pd.api.types.is_datetime64_any_dtype(column):
+            out.isetitem(pos, column.map(neutralise_formula))
     out.columns = [neutralise_formula(str(c)) for c in out.columns]
-    return out.to_csv(index=False).encode()
+    return out.to_csv(index=False, lineterminator="\r\n").encode()
 
 
 def build_report_html(workspace: str, period_label: str, classes, lines: list[str],
