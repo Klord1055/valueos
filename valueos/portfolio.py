@@ -224,7 +224,9 @@ def parse_money(s: pd.Series) -> pd.Series:
 def eligible_claims(claims: pd.DataFrame, known_apps=None, classes=None) -> pd.DataFrame:
     """Approved, non projected claims; overlapping claims count once (largest kept).
     A claim whose amount is missing, or whose app is not in the apps file, is never counted."""
-    c = claims.copy()
+    # Source labels can repeat when files are concatenated. Deduplicate by
+    # row position and restore the original labels for downstream joins.
+    c = claims.reset_index(drop=True)
     c["app"] = c["app"].fillna("").astype(str).str.strip()
     c["status"] = clean_text(c["status"])
     c["evidence_class"] = clean_text(c["evidence_class"])
@@ -247,7 +249,7 @@ def eligible_claims(claims: pd.DataFrame, known_apps=None, classes=None) -> pd.D
         unknown = ~c["app"].isin(set(known_apps))
         c.loc[unknown, ["counted", "note"]] = [False, "App is not in the apps file"]
     c["annual_amount"] = c["annual_amount"].fillna(0)
-    grp = c["overlap_group"].fillna("").astype(str).str.strip()
+    grp = c["overlap_group"].astype("string").fillna("").str.strip()
     for g in grp[grp != ""].unique():
         idx = c.index[(grp == g) & c["counted"]]
         if len(idx) > 1:
@@ -255,6 +257,7 @@ def eligible_claims(claims: pd.DataFrame, known_apps=None, classes=None) -> pd.D
             drop = [i for i in idx if i != keep]
             c.loc[drop, "counted"] = False
             c.loc[drop, "note"] = f"Overlaps claim {c.loc[keep, 'claim_id']}; counted once"
+    c.index = claims.index
     return c
 
 
